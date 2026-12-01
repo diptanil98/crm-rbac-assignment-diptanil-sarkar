@@ -1853,3 +1853,130 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* Access Preview, RBAC Audit Log & Lead Timeline */
+.audit-panel {
+  margin-top: 20px;
+  padding: 20px 22px;
+}
+
+.access-preview-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.preview-visibility {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+  font-size: 13.5px;
+  font-weight: 500;
+  margin-bottom: 12px;
+}
+
+.preview-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line-subtle);
+  font-size: 13.5px;
+}
+
+.preview-row:last-child {
+  border-bottom: 0;
+}
+
+.preview-badge {
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.preview-badge.allowed {
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.preview-badge.denied {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.lead-timeline-section {
+  border-top: 1px solid var(--line);
+  padding: 16px 0 12px;
+}
+
+.lead-timeline-section h4 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.timeline-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.timeline-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-top: 6px;
+  flex: 0 0 8px;
+}
+
+.timeline-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.timeline-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.timeline-top strong {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.timeline-time {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-meta {
+  font-size: 12px;
+  color: var(--muted);
+}

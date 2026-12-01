@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiRequest, ApiError, downloadCsv, getPage } from '../api/client';
-import type { Lead, LeadStatus, SessionUser, TeamMember } from '../types';
+import type { Lead, LeadActivity, LeadStatus, SessionUser, TeamMember } from '../types';
 import { Alert, Button, ConfirmModal, EmptyState, Icon, Modal, PageHeading, Panel, Spinner } from '../components/ui';
 
 type Permission = keyof NonNullable<SessionUser['permissions']>['leads'];
@@ -24,6 +24,7 @@ export function LeadsPage({ token, user, can }: { token: string; user: SessionUs
   const [error, setError] = useState('');
   const [dialog, setDialog] = useState<Dialog>(null);
   const [selected, setSelected] = useState<Lead | null>(null);
+  const [activities, setActivities] = useState<LeadActivity[]>([]);
   const [form, setForm] = useState<LeadForm>(defaultForm);
   const [assignee, setAssignee] = useState('');
 
@@ -92,8 +93,14 @@ export function LeadsPage({ token, user, can }: { token: string; user: SessionUs
     setError('');
     setDialog('view');
     setSelected(null);
+    setActivities([]);
     try {
-      setSelected(await apiRequest<Lead>(token, `/leads/${lead.id}`));
+      const [detail, timeline] = await Promise.all([
+        apiRequest<Lead>(token, `/leads/${lead.id}`),
+        apiRequest<LeadActivity[]>(token, `/leads/${lead.id}/activities`),
+      ]);
+      setSelected(detail);
+      setActivities(timeline);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load this lead.');
       setDialog(null);
@@ -433,6 +440,29 @@ export function LeadsPage({ token, user, can }: { token: string; user: SessionUs
                 <Detail label="Company" value={selected.company || '—'} />
                 <Detail label="Assigned to" value={assigneeName(selected.assignedToMembershipId)} />
                 <Detail label="Created" value={new Date(selected.createdAt).toLocaleDateString()} />
+              </div>
+              <div className="lead-timeline-section">
+                <h4>Activity timeline</h4>
+                {activities.length === 0 ? (
+                  <p className="muted">No activity recorded yet.</p>
+                ) : (
+                  <ul className="timeline-list">
+                    {activities.map((activity) => (
+                      <li className="timeline-item" key={activity.id}>
+                        <div className="timeline-dot" />
+                        <div className="timeline-body">
+                          <div className="timeline-top">
+                            <strong>{activity.summary}</strong>
+                            <span className="timeline-time">
+                              {new Date(activity.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                            </span>
+                          </div>
+                          <small className="timeline-meta">By {activity.actorName}</small>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
               <div className="modal-actions">
                 {can('delete') && (

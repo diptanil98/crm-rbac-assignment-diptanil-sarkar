@@ -14,6 +14,7 @@ export function createRbacRouter(service: PermissionService, auth: AuthOperation
 
   router.post('/permission-templates', ...ownerOnly, controllers.createTemplate);
   router.get('/permission-templates', ...ownerOnly, controllers.listTemplates);
+  router.get('/rbac-audit-logs', ...ownerOnly, controllers.listAuditLogs);
   router.get('/memberships', authenticate, controllers.listMembers);
   router.patch('/permission-templates/:templateId', ...ownerOnly, controllers.updateTemplate);
   router.delete('/permission-templates/:templateId', ...ownerOnly, controllers.deleteTemplate);

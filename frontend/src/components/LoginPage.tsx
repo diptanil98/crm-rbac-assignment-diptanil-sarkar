@@ -5,6 +5,7 @@ const demoAccounts = [
   { organization: 'ABC Technologies', role: 'Owner', email: 'ava.owner@abc-technologies.example.com', password: 'Ava-Owner-CRM-26!' },
   { organization: 'ABC Technologies', role: 'Member', email: 'noah.member@abc-technologies.example.com', password: 'Noah-Member-CRM-26!' },
   { organization: 'ABC Technologies', role: 'Member', email: 'mia.member@abc-technologies.example.com', password: 'Mia-Member-CRM-26!' },
+  { organization: 'ABC Technologies', role: 'Member', email: 'kabir.member@abc-technologies.example.com', password: 'Kabir-Member-CRM-26!' },
   { organization: 'XYZ Solutions', role: 'Owner', email: 'oliver.owner@xyz-solutions.example.com', password: 'Oliver-Owner-CRM-26!' },
   { organization: 'XYZ Solutions', role: 'Member', email: 'ella.member@xyz-solutions.example.com', password: 'Ella-Member-CRM-26!' },
 ];
@@ -32,8 +33,8 @@ export function LoginPage({ onLogin, notice }: { onLogin: (email: string, passwo
     <main className="login-page">
       <div className="login-container">
         <div className="login-brand">
-          <span className="brand-mark">N</span>
-          <span>Northstar CRM</span>
+          <span className="brand-mark">L</span>
+          <span>LeadZam CRM</span>
         </div>
 
         <section className="login-card">

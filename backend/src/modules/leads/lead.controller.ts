@@ -63,6 +63,12 @@ export function createLeadControllers(service: LeadService) {
       response.status(200).json({ success: true, data: result });
     }),
 
+    activities: controller(async (request, response) => {
+      const id = leadIdSchema.parse(request.params.id);
+      const result = await service.listActivities(context(request), visibility(request), id);
+      response.status(200).json({ success: true, data: result });
+    }),
+
     create: controller(async (request, response) => {
       const input = createLeadSchema.parse(request.body);
       const result = await service.create(context(request), input);

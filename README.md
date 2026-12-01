@@ -11,8 +11,9 @@ Different organisations require different access boundaries for their sales team
 ### Key Capabilities
 - **Multi-tenancy & Tenant Isolation:** Independent organisations (`Organization`) with strict `organizationId` scoping on every database query. Cross-organisation reads, writes, or assignments are rejected.
 - **Configurable Permission Templates:** Owners can create and update templates with granular lead permissions (`view`, `create`, `edit`, `delete`, `assign`, `export`) and record-level visibility (`ASSIGNED` or `ALL`).
+- **RBAC Audit Log & Access Preview:** Owners can inspect each team member's effective live permissions and review an organisation-scoped audit trail of template creations, edits, deletions, and member assignments.
 - **Live Next-Request Enforcement:** Permission configurations are never embedded in JWT claims. Each protected API request resolves the caller's active membership and latest permission template directly from MongoDB, so template updates take effect immediately on the next request.
-- **Lead Management:** Listing, search, status filtering, pagination, creation, editing, deletion, team member assignment, and CSV export—all respecting both action permissions and `ASSIGNED` / `ALL` visibility.
+- **Lead Management & Activity Timeline:** Listing, search, status filtering, pagination, creation, editing, deletion, team member assignment, CSV export, and a per-lead activity timeline—all respecting both action permissions and `ASSIGNED` / `ALL` visibility.
 
 ---
 
@@ -38,8 +39,10 @@ All tenant-owned data lives in MongoDB collections defined in `backend/src/modul
 3. **`memberships`** (`membership.model.ts`): Links `userId` and `organizationId` (unique pair), `membershipType` (`OWNER` | `MEMBER`), `permissionTemplateId` (nullable ref to `PermissionTemplate`), `status` (`ACTIVE` | `INVITED` | `SUSPENDED`).
 4. **`permissiontemplates`** (`permission-template.model.ts`): `organizationId`, `name` (unique per org), `description`, `permissions.leads` (`view`, `create`, `edit`, `delete`, `assign`, `export`, `visibility: 'ASSIGNED' | 'ALL'`).
 5. **`leads`** (`lead.model.ts`): `organizationId`, `name`, `email`, `phone`, `company`, `status` (`NEW` | `CONTACTED` | `QUALIFIED` | `CONVERTED` | `LOST`), `assignedToMembershipId`, `createdByMembershipId`.
+6. **`leadactivities`** (`lead-activity.model.ts`): `organizationId`, `leadId`, `actorMembershipId`, `actorName`, `actorEmail`, `action` (`CREATED` | `UPDATED` | `STATUS_CHANGED` | `ASSIGNED`), `summary`, `createdAt`.
+7. **`rbacauditlogs`** (`rbac-audit-log.model.ts`): `organizationId`, `actorMembershipId`, `actorName`, `actorEmail`, `action` (`TEMPLATE_CREATED` | `TEMPLATE_UPDATED` | `TEMPLATE_DELETED` | `TEMPLATE_ASSIGNED`), `targetType`, `targetId`, `targetName`, `summary`, `createdAt`.
 
-Dummy seed data is provided in `backend/src/scripts/seed.ts`.
+Dummy seed data (organisations, templates, demo users, and sample leads with initial activity entries) is provided in `backend/src/scripts/seed.ts`.
 
 ---
 
@@ -105,6 +108,7 @@ Running `npm run seed` creates two isolated organisations and five demo accounts
 | ABC Technologies | Owner | `ava.owner@abc-technologies.example.com` | `Ava-Owner-CRM-26!` |
 | ABC Technologies | Member | `noah.member@abc-technologies.example.com` | `Noah-Member-CRM-26!` |
 | ABC Technologies | Member | `mia.member@abc-technologies.example.com` | `Mia-Member-CRM-26!` |
+| ABC Technologies | Member | `kabir.member@abc-technologies.example.com` | `Kabir-Member-CRM-26!` |
 | XYZ Solutions | Owner | `oliver.owner@xyz-solutions.example.com` | `Oliver-Owner-CRM-26!` |
 | XYZ Solutions | Member | `ella.member@xyz-solutions.example.com` | `Ella-Member-CRM-26!` |
 
@@ -125,9 +129,9 @@ Run from the repository root:
 ## API Endpoints Overview
 
 - **Auth:** `POST /api/auth/login`, `GET /api/auth/me`
-- **Permission Templates (Owner only):** `GET /api/permission-templates`, `POST /api/permission-templates`, `PATCH /api/permission-templates/:templateId`, `DELETE /api/permission-templates/:templateId` *(blocked with 409 if assigned to any member)*
-- **Memberships:** `GET /api/memberships`, `PATCH /api/memberships/:membershipId/permission-template` *(Owner only)*
-- **Leads:** `GET /api/leads`, `GET /api/leads/:id`, `POST /api/leads`, `PATCH /api/leads/:id`, `DELETE /api/leads/:id`, `PATCH /api/leads/:id/assign`, `GET /api/leads/export`
+- **Permission Templates & Audit (Owner only):** `GET /api/permission-templates`, `POST /api/permission-templates`, `PATCH /api/permission-templates/:templateId`, `DELETE /api/permission-templates/:templateId` *(blocked with 409 if assigned to any member)*, `GET /api/rbac-audit-logs`
+- **Memberships:** `GET /api/memberships` *(includes effective permission preview)*, `PATCH /api/memberships/:membershipId/permission-template` *(Owner only)*
+- **Leads & Activity Timeline:** `GET /api/leads`, `GET /api/leads/:id`, `GET /api/leads/:id/activities`, `POST /api/leads`, `PATCH /api/leads/:id`, `DELETE /api/leads/:id`, `PATCH /api/leads/:id/assign`, `GET /api/leads/export`
 
 ---
 

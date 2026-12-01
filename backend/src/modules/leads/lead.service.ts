@@ -30,14 +30,61 @@ export function createLeadService(repository: LeadRepository) {
       return lead;
     },
 
-    create(context: AuthMembershipContext, input: CreateLeadInput) {
+    async listActivities(context: AuthMembershipContext, visibility: LeadVisibility, leadId: string) {
+      const activities = await repository.listActivities(scopeFor(context, visibility), leadId);
+      if (!activities) throw new HttpError(404, 'Lead not found');
+      return activities;
+    },
+
+    async create(context: AuthMembershipContext, input: CreateLeadInput) {
       // New records start assigned to their creator; organization and assignee are never accepted from the body.
-      return repository.create(context.organizationId, context.id, input);
+      const lead = await repository.create(context.organizationId, context.id, input);
+      await repository.recordActivity({
+        organizationId: context.organizationId,
+        leadId: lead.id,
+        actorMembershipId: context.id,
+        actorName: context.user.name,
+        actorEmail: context.user.email,
+        action: 'CREATED',
+        summary: `Created lead (${lead.status})`,
+      });
+      return lead;
     },
 
     async update(context: AuthMembershipContext, visibility: LeadVisibility, leadId: string, input: UpdateLeadInput) {
-      const lead = await repository.update(scopeFor(context, visibility), leadId, input);
+      const scope = scopeFor(context, visibility);
+      const previous = await repository.findById(scope, leadId);
+      if (!previous) throw new HttpError(404, 'Lead not found');
+      const lead = await repository.update(scope, leadId, input);
       if (!lead) throw new HttpError(404, 'Lead not found');
+
+      if (input.status && input.status !== previous.status) {
+        await repository.recordActivity({
+          organizationId: context.organizationId,
+          leadId: lead.id,
+          actorMembershipId: context.id,
+          actorName: context.user.name,
+          actorEmail: context.user.email,
+          action: 'STATUS_CHANGED',
+          summary: `Changed status from ${previous.status} to ${lead.status}`,
+        });
+      }
+
+      const detailFields = (['name', 'email', 'phone', 'company'] as const).filter(
+        (field) => input[field] !== undefined && input[field] !== previous[field],
+      );
+      if (detailFields.length > 0) {
+        await repository.recordActivity({
+          organizationId: context.organizationId,
+          leadId: lead.id,
+          actorMembershipId: context.id,
+          actorName: context.user.name,
+          actorEmail: context.user.email,
+          action: 'UPDATED',
+          summary: `Updated ${detailFields.join(', ')}`,
+        });
+      }
+
       return lead;
     },
 
@@ -50,6 +97,16 @@ export function createLeadService(repository: LeadRepository) {
       const result = await repository.assign(scopeFor(context, visibility), leadId, membershipId);
       if (result === 'LEAD_NOT_FOUND') throw new HttpError(404, 'Lead not found');
       if (result === 'INVALID_ASSIGNEE') throw new HttpError(400, 'Assignee must be an active member of this organization');
+      const assigneeName = (await repository.findMemberName?.(context.organizationId, membershipId)) ?? membershipId;
+      await repository.recordActivity({
+        organizationId: context.organizationId,
+        leadId,
+        actorMembershipId: context.id,
+        actorName: context.user.name,
+        actorEmail: context.user.email,
+        action: 'ASSIGNED',
+        summary: `Assigned lead to ${assigneeName}`,
+      });
     },
   };
 }

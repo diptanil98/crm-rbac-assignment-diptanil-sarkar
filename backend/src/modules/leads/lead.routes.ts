@@ -13,6 +13,7 @@ export function createLeadRouter(service: LeadService, auth: AuthOperations, loa
 
   router.get('/export', authenticate, requirePermission('leads.export'), controllers.export);
   router.get('/', authenticate, requirePermission('leads.view'), controllers.list);
+  router.get('/:id/activities', authenticate, requirePermission('leads.view'), controllers.activities);
   router.get('/:id', authenticate, requirePermission('leads.view'), controllers.get);
   router.post('/', authenticate, requirePermission('leads.create'), controllers.create);
   router.patch('/:id/assign', authenticate, requirePermission('leads.assign'), controllers.assign);

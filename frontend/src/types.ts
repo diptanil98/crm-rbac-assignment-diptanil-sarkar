@@ -89,5 +89,29 @@ export interface TeamMember {
   status: MembershipStatus;
   permissionTemplateId: string | null;
   permissionTemplateName: string | null;
+  permissions?: PermissionConfiguration | null;
+  createdAt: string;
+}
+
+export interface RbacAuditLog {
+  id: string;
+  action: 'TEMPLATE_CREATED' | 'TEMPLATE_UPDATED' | 'TEMPLATE_DELETED' | 'TEMPLATE_ASSIGNED';
+  targetType: 'TEMPLATE' | 'MEMBERSHIP';
+  targetId: string;
+  targetName: string;
+  actorName: string;
+  actorEmail: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface LeadActivity {
+  id: string;
+  leadId: string;
+  actorMembershipId: string;
+  actorName: string;
+  actorEmail: string;
+  action: 'CREATED' | 'UPDATED' | 'STATUS_CHANGED' | 'ASSIGNED';
+  summary: string;
   createdAt: string;
 }

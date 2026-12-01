@@ -7,7 +7,7 @@ import { HttpError, errorHandler } from '../middleware/error-handler.js';
 import type { AuthMembershipContext } from '../modules/auth/auth.types.js';
 import type { AuthOperations } from '../modules/auth/auth.routes.js';
 import { createLeadRouter } from '../modules/leads/lead.routes.js';
-import type { LeadRecord, LeadRepository, LeadScope } from '../modules/leads/lead.repository.js';
+import type { LeadActivityInput, LeadActivityRecord, LeadRecord, LeadRepository, LeadScope } from '../modules/leads/lead.repository.js';
 import { createLeadService } from '../modules/leads/lead.service.js';
 import type { CreateLeadInput, LeadExportInput, LeadListInput, UpdateLeadInput } from '../modules/leads/lead.schemas.js';
 import type { PermissionConfiguration } from '../modules/permissions/permission-template.schemas.js';
@@ -107,6 +107,9 @@ function matches(lead: LeadRecord, input: { search?: string | undefined; status?
   return [lead.name, lead.email, lead.phone, lead.company].some((value) => value.toLowerCase().includes(search));
 }
 
+const activities: LeadActivityRecord[] = [];
+let nextActivityId = 100;
+
 const repository: LeadRepository = {
   async list(scope, input: LeadListInput) {
     const visible = leads.filter((lead) => withinScope(lead, scope) && matches(lead, input));
@@ -117,7 +120,8 @@ const repository: LeadRepository = {
     return leads.filter((lead) => withinScope(lead, scope) && matches(lead, input));
   },
   async findById(scope, leadId) {
-    return leads.find((lead) => lead.id === leadId && withinScope(lead, scope)) ?? null;
+    const lead = leads.find((candidate) => candidate.id === leadId && withinScope(candidate, scope));
+    return lead ? { ...lead } : null;
   },
   async create(organizationId, assignedToMembershipId, input: CreateLeadInput) {
     nextLeadId += 1;
@@ -153,6 +157,24 @@ const repository: LeadRepository = {
     if (!allowedMembers.includes(assignedToMembershipId)) return 'INVALID_ASSIGNEE';
     lead.assignedToMembershipId = assignedToMembershipId;
     return 'ASSIGNED';
+  },
+  async recordActivity(input: LeadActivityInput) {
+    nextActivityId += 1;
+    activities.unshift({
+      id: nextActivityId.toString(16).padStart(24, '0'),
+      leadId: input.leadId,
+      actorMembershipId: input.actorMembershipId,
+      actorName: input.actorName,
+      actorEmail: input.actorEmail,
+      action: input.action,
+      summary: input.summary,
+      createdAt: new Date(),
+    });
+  },
+  async listActivities(scope, leadId) {
+    const visibleLead = leads.find((lead) => lead.id === leadId && withinScope(lead, scope));
+    if (!visibleLead) return null;
+    return activities.filter((activity) => activity.leadId === leadId);
   },
 };
 
@@ -257,4 +279,20 @@ test('assignment rejects another organization member and accepts a local active 
   assert.equal(invalid.status, 400);
   assert.equal((await request(`/api/leads/${leadA1}/assign`, 'assigned', 'PATCH', { assignedToMembershipId: memberB })).status, 200);
   assert.equal((await request(`/api/leads/${leadA1}`, 'assigned')).status, 404);
+});
+
+test('lead activity timeline records mutations and enforces tenant and ASSIGNED visibility', async () => {
+  const createdResponse = await request('/api/leads', 'assigned', 'POST', { name: 'Timeline Lead', company: 'Timeline Co' });
+  const createdBody = await createdResponse.json() as { data: LeadRecord };
+  const leadId = createdBody.data.id;
+
+  assert.equal((await request(`/api/leads/${leadId}`, 'assigned', 'PATCH', { status: 'QUALIFIED', company: 'Updated Co' })).status, 200);
+  const timelineResponse = await request(`/api/leads/${leadId}/activities`, 'assigned');
+  assert.equal(timelineResponse.status, 200);
+  const timeline = await timelineResponse.json() as { data: LeadActivityRecord[] };
+  assert.deepEqual(timeline.data.map((item) => item.action), ['UPDATED', 'STATUS_CHANGED', 'CREATED']);
+
+  assert.equal((await request(`/api/leads/${leadA2}/activities`, 'assigned')).status, 404);
+  assert.equal((await request(`/api/leads/${leadB1}/activities`, 'all')).status, 404);
+  assert.equal((await request(`/api/leads/${leadId}/activities`, 'noView')).status, 403);
 });

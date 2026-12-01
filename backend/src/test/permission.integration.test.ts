@@ -8,7 +8,7 @@ import { createAuthenticationMiddleware } from '../modules/auth/auth.middleware.
 import type { AuthMembershipContext } from '../modules/auth/auth.types.js';
 import type { AuthOperations } from '../modules/auth/auth.routes.js';
 import { createRequirePermission } from '../modules/permissions/permission.middleware.js';
-import type { PermissionRepository } from '../modules/permissions/permission.repository.js';
+import type { PermissionRepository, PermissionTemplateRecord, RbacAuditLogInput, RbacAuditLogRecord } from '../modules/permissions/permission.repository.js';
 import { createRbacRouter } from '../modules/permissions/permission.routes.js';
 import { createPermissionService } from '../modules/permissions/permission.service.js';
 import type { PermissionConfiguration, CreatePermissionTemplateInput, UpdatePermissionTemplateInput } from '../modules/permissions/permission-template.schemas.js';
@@ -23,15 +23,11 @@ let permissionLoads = 0;
 let server: Server;
 let baseUrl = '';
 
-interface FakeTemplate {
-  id: string;
-  organizationId: string;
-  name: string;
-  description: string;
-  permissions: PermissionConfiguration;
-}
+interface FakeTemplate extends PermissionTemplateRecord {}
 
 const templates = new Map<string, FakeTemplate>();
+const auditLogs: Array<RbacAuditLogRecord & { organizationId: string }> = [];
+let nextAuditId = 50;
 const assignments = new Map<string, { organizationId: string; membershipType: 'OWNER' | 'MEMBER'; permissionTemplateId: string | null }>([
   [ownerMembershipId, { organizationId: organizationA, membershipType: 'OWNER', permissionTemplateId: null }],
   [memberMembershipId, { organizationId: organizationA, membershipType: 'MEMBER', permissionTemplateId: null }],
@@ -79,7 +75,8 @@ const repository: PermissionRepository = {
   async createTemplate(orgId, input: CreatePermissionTemplateInput) {
     nextTemplateNumber += 1;
     const id = nextTemplateNumber.toString(16).padStart(24, '0');
-    const template: FakeTemplate = { id, organizationId: orgId, ...input };
+    const now = new Date();
+    const template: FakeTemplate = { id, organizationId: orgId, ...input, createdAt: now, updatedAt: now };
     templates.set(id, template);
     return template;
   },
@@ -116,6 +113,24 @@ const repository: PermissionRepository = {
     const template = templates.get(templateId);
     return template?.organizationId === orgId ? template.permissions : null;
   },
+  async recordAuditLog(input: RbacAuditLogInput) {
+    nextAuditId += 1;
+    auditLogs.unshift({
+      id: nextAuditId.toString(16).padStart(24, '0'),
+      organizationId: input.organizationId,
+      action: input.action,
+      targetType: input.targetType,
+      targetId: input.targetId,
+      targetName: input.targetName,
+      actorName: input.actorName,
+      actorEmail: input.actorEmail,
+      summary: input.summary,
+      createdAt: new Date(),
+    });
+  },
+  async listAuditLogs(orgId, limit = 30) {
+    return auditLogs.filter((entry) => entry.organizationId === orgId).slice(0, limit);
+  },
 };
 
 const service = createPermissionService(repository);
@@ -151,6 +166,8 @@ before(async () => {
     name: 'XYZ Private',
     description: '',
     permissions: permissions(true),
+    createdAt: new Date(),
+    updatedAt: new Date(),
   });
   server = createServer(app);
   server.listen(0, '127.0.0.1');
@@ -205,4 +222,11 @@ test('owners manage tenant templates and latest edits immediately change member 
   const secondCreated = await secondCreateResponse.json() as { data: { id: string } };
   assert.equal((await request(`/api/memberships/${memberMembershipId}/permission-template`, 'owner', 'PATCH', { permissionTemplateId: secondCreated.data.id })).status, 200);
   assert.equal((await request(`/api/permission-templates/${templateId}`, 'owner', 'DELETE')).status, 200);
+
+  assert.equal((await request('/api/rbac-audit-logs', 'member')).status, 403);
+  const auditResponse = await request('/api/rbac-audit-logs', 'owner');
+  assert.equal(auditResponse.status, 200);
+  const auditBody = await auditResponse.json() as { data: RbacAuditLogRecord[] };
+  assert.equal(auditBody.data[0]?.action, 'TEMPLATE_DELETED');
+  assert.equal(auditBody.data.some((entry) => entry.action === 'TEMPLATE_ASSIGNED'), true);
 });

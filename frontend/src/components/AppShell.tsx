@@ -55,8 +55,8 @@ export function AppShell({
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <span className="brand-mark">N</span>
-          <span>Northstar</span>
+          <span className="brand-mark">L</span>
+          <span>LeadZam</span>
         </div>
 
         <div className="workspace-card">

@@ -33,6 +33,11 @@ export function createPermissionControllers(service: PermissionService) {
       response.status(200).json({ success: true, data: result });
     }),
 
+    listAuditLogs: controller(async (request, response) => {
+      const result = await service.listAuditLogs(membershipContext(request));
+      response.status(200).json({ success: true, data: result });
+    }),
+
     updateTemplate: controller(async (request, response) => {
       const templateId = permissionTemplateIdSchema.parse(request.params.templateId);
       const input = updatePermissionTemplateSchema.parse(request.body);
