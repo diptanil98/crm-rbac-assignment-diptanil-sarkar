@@ -91,17 +91,23 @@ npm run dev
 - **Frontend (Vite):** `http://localhost:5173` (proxies `/api` requests to the backend)
 - **Backend (Express):** `http://localhost:4000` (health check at `GET /api/health`)
 
-To run frontend and backend in separate terminals:
+To run backend and frontend in separate terminals (from the repository root):
 ```bash
 npm run dev:api
 npm run dev:web
+```
+
+Or inside each package directory:
+```bash
+cd backend && npm run dev
+cd frontend && npm run dev
 ```
 
 ---
 
 ## Demo Login Details
 
-Running `npm run seed` creates two isolated organisations and five demo accounts (also available directly via the **Demo accounts** drawer on the sign-in page):
+Running `npm run seed` creates two isolated organisations and six demo accounts (also available directly via the **Demo accounts** drawer on the sign-in page):
 
 | Organisation | Membership | Email | Password |
 | --- | --- | --- | --- |
